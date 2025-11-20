@@ -1,23 +1,44 @@
 import cv2
-from deepface import DeepFace
-# Load video from webcam
+import mediapipe as mp
+
+mp_face_mesh = mp.solutions.face_mesh
+face_mesh = mp_face_mesh.FaceMesh(max_num_faces=2)
+mp_drawing = mp.solutions.drawing_utils
+
+# Open webcam
 cap = cv2.VideoCapture(0)
 
-while True:
-    key, img = cap.read()
-    # Analyze emotion
-    results = DeepFace.analyze(img, actions=['emotion'], enforce_detection=False)
+while cap.isOpened():
+    ret, frame = cap.read()
+    if not ret:
+        break
 
-    # Display emotion on frame
-    emotion = results[0]['dominant_emotion']
-    cv2.putText(img, f'Emotion: {emotion}', (50, 50),
-                cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 0, 0), 2)
+    # Convert color format
+    rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    results = face_mesh.process(rgb_frame)
 
-    cv2.imshow("Emotion Recognition", img)
+    if results.multi_face_landmarks:
+        for landmarks in results.multi_face_landmarks:
+            
+            # Loop through all 468 landmark points
+            for point in landmarks.landmark:
+                x = int(point.x * frame.shape[1])
+                y = int(point.y * frame.shape[0])
+
+                # Outer glow (larger, faint circle)
+                cv2.circle(frame, (x, y), 5, (0, 0, 255), 1, cv2.LINE_AA)
+
+                # Inner glow (bright circle)
+                cv2.circle(frame, (x, y), 2, (0, 0, 255), -1, cv2.LINE_AA)
+
+    cv2.imshow('Face Landmarks', frame)
 
     if cv2.waitKey(1) & 0xFF == ord('q'):
         break
 
+    # Close button detection
+    if cv2.getWindowProperty('Face Landmarks', cv2.WND_PROP_VISIBLE) < 1:
+        break
+
 cap.release()
 cv2.destroyAllWindows()
-
